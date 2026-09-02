@@ -43,3 +43,74 @@ execution policy, start it with:
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\Test-ProjectServerInventory.ps1 -PwaUrl http://oldpwa/pwa
 ```
+
+## scripts/Migrate-ProjectServerProjects.ps1
+
+Moves the projects across, one at a time, by driving Microsoft Project
+Professional. Run it on a Windows workstation that has Project Professional
+installed with an account profile for each server
+(File > Info > Manage Accounts).
+
+### Steps
+
+```powershell
+# 0. Dry run - lists what would happen, changes nothing
+.\scripts\Migrate-ProjectServerProjects.ps1 -Phase Export -SourcePwaUrl http://oldpwa/pwa -WorkFolder D:\PSMigration -WhatIf
+
+# 1. Project Professional connected to the OLD server
+.\scripts\Migrate-ProjectServerProjects.ps1 -Phase Export -SourcePwaUrl http://oldpwa/pwa -WorkFolder D:\PSMigration
+
+#    (optional) copy any loose .mpp schedule files into D:\PSMigration as well
+
+# 2. Switch Project Professional's default account to the NEW server, then
+.\scripts\Migrate-ProjectServerProjects.ps1 -Phase Import -TargetPwaUrl http://newpwa/pwa -WorkFolder D:\PSMigration
+
+# 3. Confirm nothing was missed
+.\scripts\Migrate-ProjectServerProjects.ps1 -Phase Compare -SourcePwaUrl http://oldpwa/pwa -TargetPwaUrl http://newpwa/pwa -WorkFolder D:\PSMigration
+```
+
+Useful switches:
+
+| Switch | Effect |
+|--------|--------|
+| `-ProjectName "Alpha*","Beta Upgrade"` | Limit the run to matching names. Good for a pilot. |
+| `-IncludeTemplates` | Also move enterprise templates. |
+| `-NoPublish` | Save and check in on the target but do not publish. |
+| `-Force` | Redo items already marked successful in the log, overwrite existing .mpp files. |
+| `-Hidden` | Run Project without a window. Keep it visible on the first run so you can answer any dialog. |
+| `-SkipConnectionCheck` | Do not verify which PWA Project is connected to. |
+
+Files in the work folder:
+
+| File | Purpose |
+|------|---------|
+| `*.mpp` | One file per exported project, plus any loose files you add. |
+| `export-manifest.csv` | Original project name and id for each file. |
+| `migration-log.csv` | One row per project per phase. Re-running a phase skips rows already marked Success. |
+| `compare-report.csv` | Output of the Compare phase. |
+
+### What this method does and does not move
+
+Moves: tasks, durations, links, constraints, baselines, notes, local
+resources and assignments, local custom field values, calendars stored in
+the file.
+
+Does not move: the enterprise resource pool, enterprise custom fields and
+lookup tables, enterprise calendars, timesheet and actuals history,
+workflows, project sites and documents, security groups. Set those up on the
+new server first. Enterprise resources are re-matched by name on import if
+the new pool contains the same names; otherwise they land as local
+resources on the project.
+
+If you need full fidelity for everything above, the Microsoft-supported
+route is a database migration: back up the PWA database(s) on the old farm,
+restore on the new SQL Server, then on the new farm run
+`Mount-SPProjectDatabase` / `Mount-SPProjectWebInstance` (or
+`Upgrade-SPProjectWebInstance`) from the SharePoint Management Shell.
+The Compare phase of this script works for that route too.
+
+### Before the real run
+
+1. Run `Test-ProjectServerInventory.ps1` against both servers.
+2. Check in every project on the old server. Checked-out projects are exported read-only and may be stale.
+3. Run Export with `-WhatIf`, then a pilot with `-ProjectName` on two or three projects, then the full set.
