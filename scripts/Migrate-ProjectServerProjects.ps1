@@ -78,6 +78,15 @@
 .PARAMETER SkipCertificateCheck
     Ignore TLS certificate errors on https PWA sites with self-signed certs.
 
+.PARAMETER ClientId
+    Entra ID application (client) id for the Microsoft 365 sign-in when the
+    source or target is Project Online (https://<tenant>.sharepoint.com/...).
+    Needs the PnP.PowerShell module. See README section "Project Online".
+
+.EXAMPLE
+    # Project Online source, on-prem target
+    .\Migrate-ProjectServerProjects.ps1 -Phase Export -SourcePwaUrl https://contoso.sharepoint.com/sites/pwa -ClientId <app id> -WorkFolder D:\PSMigration
+
 .EXAMPLE
     # Dry run: show what would be exported, touch nothing
     .\Migrate-ProjectServerProjects.ps1 -Phase Export -SourcePwaUrl http://oldpwa/pwa -WhatIf
@@ -130,7 +139,11 @@ param(
     [System.Management.Automation.Credential()]
     $Credential = [System.Management.Automation.PSCredential]::Empty,
 
-    [switch]$SkipCertificateCheck
+    [switch]$SkipCertificateCheck,
+
+    # Project Online: Entra ID application (client) id for the Microsoft 365
+    # sign-in. Online mode is detected from any *.sharepoint.com URL.
+    [string]$ClientId
 )
 
 Set-StrictMode -Version 2.0
@@ -150,6 +163,31 @@ if ($SkipCertificateCheck -and $PSVersionTable.PSVersion.Major -lt 6) {
     [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
 }
 try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12 } catch { }
+
+# ---- Project Online sign-in (Microsoft 365) --------------------------------
+# Windows credentials work for on-prem servers only. For a *.sharepoint.com
+# URL we sign in through PnP.PowerShell and send a bearer token instead.
+# Tokens are kept per host so source and target can be different kinds.
+$script:BearerTokens = @{}
+function Test-OnlineUrl([string]$Url) { return ($Url -match '^https://[^/]+\.sharepoint\.(com|us|cn|de)(/|$)') }
+function Connect-ProjectOnline([string]$PwaUrl) {
+    $pwaHost = ([uri]$PwaUrl).Host.ToLowerInvariant()
+    if ($script:BearerTokens.ContainsKey($pwaHost)) { return }
+    Write-Host "Project Online detected ($pwaHost) - signing in with Microsoft 365..." -ForegroundColor Cyan
+    if (-not (Get-Module -ListAvailable -Name PnP.PowerShell)) {
+        throw "Project Online needs the PnP.PowerShell module. Install it once with:  Install-Module PnP.PowerShell -Scope CurrentUser   (then see README section 'Project Online')."
+    }
+    Import-Module PnP.PowerShell -ErrorAction Stop
+    $connect = @{ Url = $PwaUrl; Interactive = $true; ReturnConnection = $true }
+    if ($ClientId) { $connect['ClientId'] = $ClientId }
+    $conn = Connect-PnPOnline @connect
+    $token = Get-PnPAccessToken -ResourceTypeName SharePoint -Connection $conn
+    if (-not $token) { throw 'Signed in, but the SharePoint access token came back empty.' }
+    $script:BearerTokens[$pwaHost] = $token
+}
+foreach ($u in @($SourcePwaUrl, $TargetPwaUrl)) {
+    if ($u -and (Test-OnlineUrl $u)) { Connect-ProjectOnline $u }
+}
 
 if (-not (Test-Path -LiteralPath $WorkFolder)) { New-Item -ItemType Directory -Path $WorkFolder -Force | Out-Null }
 $WorkFolder   = (Resolve-Path -LiteralPath $WorkFolder).Path
@@ -208,7 +246,13 @@ function Test-NameMatch([string]$Name) {
 function Invoke-PwaRequest {
     param([Parameter(Mandatory)][string]$Uri, [string]$HttpMethod = 'GET', [hashtable]$Headers = @{}, [string]$Body, [string]$ContentType)
     $splat = @{ Uri = $Uri; Method = $HttpMethod; Headers = $Headers; UseBasicParsing = $true; TimeoutSec = 120 }
-    if ($useDefaultCreds) { $splat['UseDefaultCredentials'] = $true } else { $splat['Credential'] = $Credential }
+    $uriHost = ([uri]$Uri).Host.ToLowerInvariant()
+    if ($script:BearerTokens.ContainsKey($uriHost)) {
+        $h = @{} + $Headers
+        $h['Authorization'] = "Bearer $($script:BearerTokens[$uriHost])"
+        $splat['Headers'] = $h
+    }
+    elseif ($useDefaultCreds) { $splat['UseDefaultCredentials'] = $true } else { $splat['Credential'] = $Credential }
     if ($Body)        { $splat['Body'] = $Body }
     if ($ContentType) { $splat['ContentType'] = $ContentType }
     if ($PSVersionTable.PSVersion.Major -ge 6) {
@@ -258,6 +302,7 @@ function Get-PwaProjectList {
         return $list.ToArray()
     }
     catch {
+        if (Test-OnlineUrl $PwaUrl) { throw "Could not list projects on $PwaUrl : $($_.Exception.Message)" }
         Write-Verbose "REST list failed on $PwaUrl ($($_.Exception.Message)); trying PSI."
     }
 

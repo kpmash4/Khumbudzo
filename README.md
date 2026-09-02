@@ -1,7 +1,54 @@
 # Khumbudzo – Project Server migration scripts
 
-PowerShell tooling for moving projects off a Microsoft Project Server instance
-that is being retired onto a new on-premises Project Server.
+PowerShell tooling for moving projects off a Microsoft Project Server or
+Project Online instance that is being retired onto a new on-premises
+Project Server.
+
+## Getting the scripts onto your machine
+
+Either clone the repository, or download it as a ZIP from GitHub and unzip
+it. Then change into that folder before running anything. The `.\scripts\`
+in the examples is relative to the repository folder.
+
+```powershell
+git clone https://github.com/kpmash4/Khumbudzo.git C:\Khumbudzo
+cd C:\Khumbudzo
+Unblock-File .\scripts\*.ps1        # only needed after a ZIP download
+```
+
+Examples that span several lines end each line with a backtick. Paste all
+the lines together, or join them into one line. Pasting them one at a time
+makes PowerShell treat each parameter as a separate command.
+
+## Project Online source (https://tenant.sharepoint.com/...)
+
+If the URL you are migrating from is on `sharepoint.com`, it is Project
+Online, part of Microsoft 365. Windows credentials do not work there. Both
+scripts detect this from the URL and sign in through the PnP.PowerShell
+module instead. One-time setup:
+
+```powershell
+# 1. Install the module (PowerShell 7 is recommended)
+Install-Module PnP.PowerShell -Scope CurrentUser
+
+# 2. Register an Entra ID app for the sign-in. This opens a browser; a
+#    Global Admin may need to grant consent. Note the Client Id it prints.
+Register-PnPEntraIDAppForInteractiveLogin -ApplicationName "ProjectMigration" -Tenant yourtenant.onmicrosoft.com -Interactive
+```
+
+Then pass the id on every run:
+
+```powershell
+.\scripts\Test-ProjectServerInventory.ps1 -PwaUrl https://yourtenant.sharepoint.com/sites/pwa -ClientId <client id from step 2>
+```
+
+A browser sign-in window opens each time. The account you sign in with
+needs access to the PWA site and the "Access Project Server Reporting
+Service" permission for the OData count.
+
+Project Professional connects to Project Online with its own account
+profile (File > Info > Manage Accounts), so the Export phase works the
+same way as for an on-prem source.
 
 ## scripts/Test-ProjectServerInventory.ps1
 

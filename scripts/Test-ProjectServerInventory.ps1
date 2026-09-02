@@ -48,11 +48,24 @@
 .PARAMETER SkipCertificateCheck
     Ignore TLS certificate errors (self-signed certs on an internal server).
 
+.PARAMETER Online
+    Treat the URL as Project Online (Microsoft 365). Detected automatically
+    for https://<tenant>.sharepoint.com/... URLs, so this is rarely needed.
+    Requires the PnP.PowerShell module; a browser sign-in window opens.
+
+.PARAMETER ClientId
+    Entra ID application (client) id used for the Project Online sign-in.
+    See README section "Project Online" for the one-time registration.
+
 .PARAMETER PassThru
     Return the project objects to the pipeline in addition to printing the summary.
 
 .EXAMPLE
     .\Test-ProjectServerInventory.ps1 -PwaUrl http://oldpwa/pwa
+
+.EXAMPLE
+    # Project Online source
+    .\Test-ProjectServerInventory.ps1 -PwaUrl https://contoso.sharepoint.com/sites/pwa -ClientId 00000000-0000-0000-0000-000000000000
 
 .EXAMPLE
     .\Test-ProjectServerInventory.ps1 -PwaUrl https://oldpwa.contoso.com/PWA `
@@ -81,6 +94,11 @@ param(
 
     [switch]$SkipCertificateCheck,
 
+    # Project Online (https://<tenant>.sharepoint.com/sites/<pwa>) options.
+    # Online mode is detected automatically from the URL; -Online forces it.
+    [switch]$Online,
+    [string]$ClientId,
+
     [switch]$PassThru
 )
 
@@ -92,6 +110,30 @@ $ErrorActionPreference = 'Stop'
 # ---------------------------------------------------------------------------
 $PwaUrl = $PwaUrl.TrimEnd('/')
 $useDefaultCreds = ($Credential -eq $null -or $Credential -eq [System.Management.Automation.PSCredential]::Empty)
+
+# ---- Project Online sign-in (Microsoft 365) --------------------------------
+# On-prem servers accept Windows credentials. Project Online does not: it needs
+# a Microsoft 365 sign-in, which we get from the PnP.PowerShell module and then
+# pass to every call as a bearer token.
+$isOnline = $Online -or ($PwaUrl -match '^https://[^/]+\.sharepoint\.(com|us|cn|de)(/|$)')
+$script:BearerToken = $null
+if ($isOnline) {
+    Write-Host 'Project Online detected - signing in with Microsoft 365...' -ForegroundColor Cyan
+    if (-not (Get-Module -ListAvailable -Name PnP.PowerShell)) {
+        throw "Project Online needs the PnP.PowerShell module. Install it once with:  Install-Module PnP.PowerShell -Scope CurrentUser   (then see README section 'Project Online')."
+    }
+    Import-Module PnP.PowerShell -ErrorAction Stop
+    $connect = @{ Url = $PwaUrl; Interactive = $true; ReturnConnection = $true }
+    if ($ClientId) { $connect['ClientId'] = $ClientId }
+    $script:PnPConnection = Connect-PnPOnline @connect
+    try {
+        $script:BearerToken = Get-PnPAccessToken -ResourceTypeName SharePoint -Connection $script:PnPConnection
+    }
+    catch {
+        throw "Signed in, but could not get a SharePoint access token: $($_.Exception.Message)"
+    }
+    if (-not $script:BearerToken) { throw 'Signed in, but the access token came back empty.' }
+}
 
 if ($SkipCertificateCheck) {
     if ($PSVersionTable.PSVersion.Major -lt 6) {
@@ -134,7 +176,13 @@ function Invoke-PwaRequest {
         UseBasicParsing = $true
         TimeoutSec      = 120
     }
-    if ($useDefaultCreds) { $splat['UseDefaultCredentials'] = $true } else { $splat['Credential'] = $Credential }
+    if ($script:BearerToken) {
+        # Project Online: bearer token from the Microsoft 365 sign-in.
+        $h = @{} + $Headers
+        $h['Authorization'] = "Bearer $($script:BearerToken)"
+        $splat['Headers'] = $h
+    }
+    elseif ($useDefaultCreds) { $splat['UseDefaultCredentials'] = $true } else { $splat['Credential'] = $Credential }
     if ($Body)        { $splat['Body'] = $Body }
     if ($ContentType) { $splat['ContentType'] = $ContentType }
     if ($PSVersionTable.PSVersion.Major -ge 6) {
@@ -203,14 +251,15 @@ function ConvertTo-DateOrNull([object]$Value) {
 Write-Host ''
 Write-Host "=== Project Server pre-migration inventory ===" -ForegroundColor Cyan
 Write-Host "PWA URL : $PwaUrl"
-Write-Host ("Identity: {0}" -f $(if ($useDefaultCreds) { "{0}\{1} (current Windows identity)" -f [Environment]::UserDomainName, [Environment]::UserName } else { $Credential.UserName }))
+Write-Host ("Identity: {0}" -f $(if ($isOnline) { 'Microsoft 365 sign-in (Project Online)' } elseif ($useDefaultCreds) { "{0}\{1} (current Windows identity)" -f [Environment]::UserDomainName, [Environment]::UserName } else { $Credential.UserName }))
 Write-Host ''
 
 $serverVersion = 'unknown'
 try {
     $web = Invoke-PwaRequest -Uri "$PwaUrl/_api/web" -Headers @{ Accept = 'application/json;odata=verbose' } -Raw
     $hdr = $web.Headers['MicrosoftSharePointTeamServices']
-    if ($hdr) {
+    if ($isOnline) { $serverVersion = 'Project Online (SharePoint Online)' }
+    elseif ($hdr) {
         $serverVersion = "$hdr"
         switch -Regex ("$hdr") {
             '^14\.' { $serverVersion += ' (SharePoint/Project Server 2010)' }
@@ -302,7 +351,10 @@ if ($Method -in 'All', 'OData') {
 # 3. PSI SOAP ReadProjectList - works on 2010 as well
 # ---------------------------------------------------------------------------
 $psiProjects = $null
-if ($Method -in 'All', 'Psi') {
+if ($isOnline -and $Method -eq 'All') {
+    Write-Host "[PSI]   skipped - not used for Project Online (REST and OData cover it)" -ForegroundColor DarkGray
+}
+elseif ($Method -in 'All', 'Psi') {
     $psiUri = "$PwaUrl/_vti_bin/PSI/Project.asmx"
     Write-Host "[PSI]   $psiUri (ReadProjectList)" -ForegroundColor Yellow
     $soap = @'
