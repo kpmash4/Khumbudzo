@@ -141,19 +141,40 @@ param(
 
     [switch]$SkipCertificateCheck,
 
-    # Project Online: Entra ID application (client) id for the Microsoft 365
-    # sign-in. Online mode is detected from any *.sharepoint.com URL.
-    [string]$ClientId
+    # Project Online sign-in. Online mode is detected from any *.sharepoint.com
+    # URL. With -Thumbprint the app signs in with its certificate (no prompt);
+    # otherwise a browser sign-in window opens. -Interactive forces the browser.
+    [string]$ClientId,
+    [string]$TenantId,
+    [string]$Thumbprint,
+    [switch]$Interactive,
+
+    # Defaults for SourcePwaUrl, TargetPwaUrl, WorkFolder, ClientId, TenantId and
+    # Thumbprint. Command-line parameters override the file.
+    [string]$SettingsFile = (Join-Path $PSScriptRoot 'migration.settings.json')
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 # ---------------------------------------------------------------------------
+# Settings file
+# ---------------------------------------------------------------------------
+if ($SettingsFile -and (Test-Path -LiteralPath $SettingsFile)) {
+    $settings = Get-Content -LiteralPath $SettingsFile -Raw | ConvertFrom-Json
+    foreach ($key in 'SourcePwaUrl', 'TargetPwaUrl', 'WorkFolder', 'ClientId', 'TenantId', 'Thumbprint') {
+        if (-not $PSBoundParameters.ContainsKey($key)) {
+            if ($settings.PSObject.Properties[$key] -and "$($settings.$key)" -ne '') { Set-Variable -Name $key -Value ([string]$settings.$key) }
+        }
+    }
+    Write-Verbose "Loaded defaults from $SettingsFile"
+}
+
+# ---------------------------------------------------------------------------
 # Parameter validation
 # ---------------------------------------------------------------------------
-if ($Phase -in 'Export', 'Compare' -and -not $SourcePwaUrl) { throw "-SourcePwaUrl is required for phase $Phase." }
-if ($Phase -in 'Import', 'Compare' -and -not $TargetPwaUrl) { throw "-TargetPwaUrl is required for phase $Phase." }
+if ($Phase -in 'Export', 'Compare' -and -not $SourcePwaUrl) { throw "No source PWA URL for phase $Phase. Pass -SourcePwaUrl or set SourcePwaUrl in $SettingsFile." }
+if ($Phase -in 'Import', 'Compare' -and -not $TargetPwaUrl) { throw "No target PWA URL for phase $Phase. Pass -TargetPwaUrl or fill in TargetPwaUrl in $SettingsFile (the new on-prem PWA address)." }
 if ($SourcePwaUrl) { $SourcePwaUrl = $SourcePwaUrl.TrimEnd('/') }
 if ($TargetPwaUrl) { $TargetPwaUrl = $TargetPwaUrl.TrimEnd('/') }
 
@@ -178,8 +199,19 @@ function Connect-ProjectOnline([string]$PwaUrl) {
         throw "Project Online needs the PnP.PowerShell module. Install it once with:  Install-Module PnP.PowerShell -Scope CurrentUser   (then see README section 'Project Online')."
     }
     Import-Module PnP.PowerShell -ErrorAction Stop
-    $connect = @{ Url = $PwaUrl; Interactive = $true; ReturnConnection = $true }
+    $connect = @{ Url = $PwaUrl; ReturnConnection = $true }
     if ($ClientId) { $connect['ClientId'] = $ClientId }
+    if ($Thumbprint -and -not $Interactive) {
+        if (-not $TenantId) { throw 'Certificate sign-in needs -TenantId as well as -Thumbprint.' }
+        $connect['Thumbprint'] = $Thumbprint
+        $connect['Tenant']     = $TenantId
+        Write-Host "  using certificate $Thumbprint (app $ClientId)"
+    }
+    else {
+        $connect['Interactive'] = $true
+        if ($TenantId) { $connect['Tenant'] = $TenantId }
+        Write-Host '  a browser sign-in window will open'
+    }
     $conn = Connect-PnPOnline @connect
     $token = Get-PnPAccessToken -ResourceTypeName SharePoint -Connection $conn
     if (-not $token) { throw 'Signed in, but the SharePoint access token came back empty.' }

@@ -20,31 +20,48 @@ Examples that span several lines end each line with a backtick. Paste all
 the lines together, or join them into one line. Pasting them one at a time
 makes PowerShell treat each parameter as a separate command.
 
+## Settings file: scripts/migration.settings.json
+
+Both scripts read `scripts/migration.settings.json` and use it for any
+parameter you do not type. It already holds the source PWA URL and the
+Entra app details (ClientId, TenantId, certificate Thumbprint), so the
+normal commands are short:
+
+```powershell
+cd C:\Khumbudzo
+.\scripts\Test-ProjectServerInventory.ps1                       # count projects on the source
+.\scripts\Migrate-ProjectServerProjects.ps1 -Phase Export       # export them to .mpp files
+.\scripts\Migrate-ProjectServerProjects.ps1 -Phase Import       # import into the new server
+.\scripts\Migrate-ProjectServerProjects.ps1 -Phase Compare      # verify
+```
+
+Before Import or Compare, open the settings file in Notepad and fill in
+`TargetPwaUrl` with the new on-prem PWA address, for example
+`http://newpwa/pwa`. `WorkFolder` and `OutputCsv` can be changed there too.
+Anything typed on the command line overrides the file.
+
 ## Project Online source (https://tenant.sharepoint.com/...)
 
-If the URL you are migrating from is on `sharepoint.com`, it is Project
-Online, part of Microsoft 365. Windows credentials do not work there. Both
-scripts detect this from the URL and sign in through the PnP.PowerShell
-module instead. One-time setup:
+A `sharepoint.com` URL is Project Online, part of Microsoft 365. Windows
+credentials do not work there. Both scripts detect this from the URL and
+sign in through the PnP.PowerShell module instead, which must be installed
+once on the machine that runs them:
 
 ```powershell
-# 1. Install the module (PowerShell 7 is recommended)
-Install-Module PnP.PowerShell -Scope CurrentUser
-
-# 2. Register an Entra ID app for the sign-in. This opens a browser; a
-#    Global Admin may need to grant consent. Note the Client Id it prints.
-Register-PnPEntraIDAppForInteractiveLogin -ApplicationName "ProjectMigration" -Tenant yourtenant.onmicrosoft.com -Interactive
+Install-Module PnP.PowerShell -Scope CurrentUser        # PowerShell 7 recommended
 ```
 
-Then pass the id on every run:
+Two sign-in styles are supported:
 
-```powershell
-.\scripts\Test-ProjectServerInventory.ps1 -PwaUrl https://yourtenant.sharepoint.com/sites/pwa -ClientId <client id from step 2>
-```
-
-A browser sign-in window opens each time. The account you sign in with
-needs access to the PWA site and the "Access Project Server Reporting
-Service" permission for the OData count.
+- **Certificate (no prompt).** Used automatically when `Thumbprint`,
+  `TenantId` and `ClientId` are set in the settings file. The certificate
+  with that thumbprint must be installed on the machine running the script,
+  the same way it is for your existing `Connect-PnPOnline` snippet.
+- **Browser sign-in as a user.** Add `-Interactive` to either script. Use
+  this if the certificate sign-in gets a 403 from `_api/ProjectServer`:
+  some Project Online endpoints only accept a user sign-in, not an app.
+  The user needs access to the PWA site and the "Access Project Server
+  Reporting Service" permission for the OData count.
 
 Project Professional connects to Project Online with its own account
 profile (File > Info > Manage Accounts), so the Export phase works the

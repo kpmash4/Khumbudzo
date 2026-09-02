@@ -1,0 +1,13 @@
+{
+  "_comment": "Defaults read by Test-ProjectServerInventory.ps1 and Migrate-ProjectServerProjects.ps1. Any parameter given on the command line overrides the value here. Fill in TargetPwaUrl before the Import/Compare phases.",
+
+  "SourcePwaUrl": "https://telesure.sharepoint.com/sites/STVProject",
+  "TargetPwaUrl": "",
+
+  "ClientId":   "11cfa9c1-06c1-44c2-a8b9-dc4aabc29bfd",
+  "TenantId":   "8db3ceb8-7446-48bc-8bb4-97803c527a37",
+  "Thumbprint": "BF3AF88E372A7017E13DD77FF814BCE9E8C65DDF",
+
+  "WorkFolder": "C:\\Migration\\ProjectMigration",
+  "OutputCsv":  "C:\\Migration\\source-projects.csv"
+}

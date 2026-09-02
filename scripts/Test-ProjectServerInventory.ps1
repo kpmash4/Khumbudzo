@@ -55,7 +55,22 @@
 
 .PARAMETER ClientId
     Entra ID application (client) id used for the Project Online sign-in.
-    See README section "Project Online" for the one-time registration.
+
+.PARAMETER TenantId
+    Entra ID tenant id (GUID). Needed with -Thumbprint.
+
+.PARAMETER Thumbprint
+    Thumbprint of the app's certificate in the local certificate store.
+    When given, the script signs in as the app with no browser prompt.
+
+.PARAMETER Interactive
+    Ignore -Thumbprint and sign in with a browser window as a user instead.
+    Use this if the app-only sign-in gets 403 from _api/ProjectServer.
+
+.PARAMETER SettingsFile
+    JSON file with default values (SourcePwaUrl, ClientId, TenantId,
+    Thumbprint, OutputCsv). Defaults to migration.settings.json next to the
+    script. Command-line parameters always win over the file.
 
 .PARAMETER PassThru
     Return the project objects to the pipeline in addition to printing the summary.
@@ -78,7 +93,8 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
+    # Defaults for most parameters come from migration.settings.json next to
+    # this script (see -SettingsFile). Anything given here overrides the file.
     [string]$PwaUrl,
 
     [System.Management.Automation.PSCredential]
@@ -98,12 +114,33 @@ param(
     # Online mode is detected automatically from the URL; -Online forces it.
     [switch]$Online,
     [string]$ClientId,
+    [string]$TenantId,
+    [string]$Thumbprint,
+    [switch]$Interactive,
+
+    [string]$SettingsFile = (Join-Path $PSScriptRoot 'migration.settings.json'),
 
     [switch]$PassThru
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+
+# ---------------------------------------------------------------------------
+# Settings file: fills in any parameter not given on the command line
+# ---------------------------------------------------------------------------
+if ($SettingsFile -and (Test-Path -LiteralPath $SettingsFile)) {
+    $settings = Get-Content -LiteralPath $SettingsFile -Raw | ConvertFrom-Json
+    $map = @{ PwaUrl = 'SourcePwaUrl'; ClientId = 'ClientId'; TenantId = 'TenantId'; Thumbprint = 'Thumbprint'; OutputCsv = 'OutputCsv' }
+    foreach ($param in $map.Keys) {
+        if (-not $PSBoundParameters.ContainsKey($param)) {
+            $key = $map[$param]
+            if ($settings.PSObject.Properties[$key] -and "$($settings.$key)" -ne '') { Set-Variable -Name $param -Value ([string]$settings.$key) }
+        }
+    }
+    Write-Verbose "Loaded defaults from $SettingsFile"
+}
+if (-not $PwaUrl) { throw "No PWA URL. Pass -PwaUrl, or set SourcePwaUrl in $SettingsFile." }
 
 # ---------------------------------------------------------------------------
 # Setup
@@ -123,8 +160,20 @@ if ($isOnline) {
         throw "Project Online needs the PnP.PowerShell module. Install it once with:  Install-Module PnP.PowerShell -Scope CurrentUser   (then see README section 'Project Online')."
     }
     Import-Module PnP.PowerShell -ErrorAction Stop
-    $connect = @{ Url = $PwaUrl; Interactive = $true; ReturnConnection = $true }
+    $connect = @{ Url = $PwaUrl; ReturnConnection = $true }
     if ($ClientId) { $connect['ClientId'] = $ClientId }
+    if ($Thumbprint -and -not $Interactive) {
+        # App sign-in with a certificate installed on this machine - no browser prompt.
+        if (-not $TenantId) { throw 'Certificate sign-in needs -TenantId as well as -Thumbprint.' }
+        $connect['Thumbprint'] = $Thumbprint
+        $connect['Tenant']     = $TenantId
+        Write-Host "  using certificate $Thumbprint (app $ClientId)"
+    }
+    else {
+        $connect['Interactive'] = $true
+        if ($TenantId) { $connect['Tenant'] = $TenantId }
+        Write-Host '  a browser sign-in window will open'
+    }
     $script:PnPConnection = Connect-PnPOnline @connect
     try {
         $script:BearerToken = Get-PnPAccessToken -ResourceTypeName SharePoint -Connection $script:PnPConnection
