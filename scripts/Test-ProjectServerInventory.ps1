@@ -182,6 +182,28 @@ if ($isOnline) {
         throw "Signed in, but could not get a SharePoint access token: $($_.Exception.Message)"
     }
     if (-not $script:BearerToken) { throw 'Signed in, but the access token came back empty.' }
+
+    # Show who we are and which permissions (scopes) the token carries. Project
+    # Online needs Project.Read (or ProjectWebApp.FullControl) for the project
+    # list and ProjectWebAppReporting.Read for the OData reporting feed.
+    try {
+        $payload = $script:BearerToken.Split('.')[1].Replace('-', '+').Replace('_', '/')
+        switch ($payload.Length % 4) { 2 { $payload += '==' } 3 { $payload += '=' } }
+        $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
+        $who    = if ($claims.PSObject.Properties['upn']) { $claims.upn } elseif ($claims.PSObject.Properties['app_displayname']) { "app $($claims.app_displayname)" } else { 'unknown' }
+        $scopes = if ($claims.PSObject.Properties['scp']) { $claims.scp } elseif ($claims.PSObject.Properties['roles']) { ($claims.roles -join ' ') + ' (app roles)' } else { '(none listed)' }
+        Write-Host "  signed in as : $who"
+        Write-Host "  token scopes : $scopes"
+        if ($claims.PSObject.Properties['scp']) {
+            if ($scopes -notmatch 'Project\.Read|Project\.Write|ProjectWebApp\.FullControl') {
+                Write-Warning "The token has no Project.Read / ProjectWebApp.FullControl scope. The project list will come back EMPTY. Add the delegated SharePoint permission 'Project.Read' to app $ClientId in Entra ID (API permissions > SharePoint > Delegated), grant admin consent, then sign in again."
+            }
+            if ($scopes -notmatch 'ProjectWebAppReporting\.Read') {
+                Write-Warning "The token has no ProjectWebAppReporting.Read scope. The OData reporting count will fail with 403. Add that delegated SharePoint permission to app $ClientId as well."
+            }
+        }
+    }
+    catch { Write-Verbose "Could not decode the access token: $($_.Exception.Message)" }
 }
 
 if ($SkipCertificateCheck) {
@@ -391,6 +413,9 @@ if ($Method -in 'All', 'Rest') {
             }
         })
         Write-Host ("        {0} project(s) found in the draft store" -f $restProjects.Count) -ForegroundColor Green
+        if ($restProjects.Count -eq 0) {
+            Write-Warning "The call worked but returned no projects. Open $PwaUrl/Projects.aspx (Project Center) in a browser as the same user: if projects are visible there, the token is missing the Project.Read scope (see the sign-in warnings above); if Project Center is empty too, the projects live on a different PWA site and the URL must change."
+        }
     }
     catch {
         Write-Warning "REST read failed: $($_.Exception.Message)"

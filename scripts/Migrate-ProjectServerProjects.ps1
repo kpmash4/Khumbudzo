@@ -215,6 +215,19 @@ function Connect-ProjectOnline([string]$PwaUrl) {
     $conn = Connect-PnPOnline @connect
     $token = Get-PnPAccessToken -ResourceTypeName SharePoint -Connection $conn
     if (-not $token) { throw 'Signed in, but the SharePoint access token came back empty.' }
+    try {
+        $payload = $token.Split('.')[1].Replace('-', '+').Replace('_', '/')
+        switch ($payload.Length % 4) { 2 { $payload += '==' } 3 { $payload += '=' } }
+        $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
+        $who    = if ($claims.PSObject.Properties['upn']) { $claims.upn } else { "app $ClientId" }
+        $scopes = if ($claims.PSObject.Properties['scp']) { $claims.scp } else { '(app roles)' }
+        Write-Host "  signed in as : $who"
+        Write-Host "  token scopes : $scopes"
+        if ($claims.PSObject.Properties['scp'] -and $scopes -notmatch 'Project\.Read|Project\.Write|ProjectWebApp\.FullControl') {
+            Write-Warning "The token has no Project.Read scope, so the project list will be EMPTY. Add the delegated SharePoint permission 'Project.Read' to app $ClientId in Entra ID and grant admin consent."
+        }
+    }
+    catch { Write-Verbose "Could not decode the access token: $($_.Exception.Message)" }
     $script:BearerTokens[$pwaHost] = $token
 }
 foreach ($u in @($SourcePwaUrl, $TargetPwaUrl)) {

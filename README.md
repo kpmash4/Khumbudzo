@@ -69,6 +69,15 @@ Two sign-in styles are supported:
   .\scripts\Migrate-ProjectServerProjects.ps1 -Phase Export -Interactive
   ```
 
+  After signing in, the script prints "signed in as" and "token scopes".
+  The scopes must include `Project.Read` (project list) and
+  `ProjectWebAppReporting.Read` (OData count); the script warns if either
+  is missing. A run that connects but reports 0 projects is almost always
+  the missing `Project.Read` scope. A 403 "GeneralSecurityAccessDenied" on
+  OData is either the missing `ProjectWebAppReporting.Read` scope or the
+  user lacking "Access Project Server Reporting Service" in PWA Settings >
+  Manage Users (or Manage Groups) on the Project Online site.
+
   For the browser sign-in to work, the Entra app used for `ClientId` needs,
   under **Authentication**, a "Mobile and desktop applications" platform
   with redirect URI `http://localhost` and "Allow public client flows"
