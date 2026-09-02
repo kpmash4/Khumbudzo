@@ -241,9 +241,46 @@ function Invoke-PwaRequest {
         if ($Uri -like 'http://*') { $splat['AllowUnencryptedAuthentication'] = $true }
     }
 
-    $response = Invoke-WebRequest @splat
+    try {
+        $response = Invoke-WebRequest @splat
+    }
+    catch {
+        # Surface the server's own error text (SharePoint / Project Online put the reason in the body).
+        $detail = ''
+        try {
+            if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $detail = $_.ErrorDetails.Message }
+            elseif ($_.Exception.Response) {
+                $stream = $_.Exception.Response.GetResponseStream()
+                if ($stream) { $detail = (New-Object System.IO.StreamReader($stream)).ReadToEnd() }
+            }
+            if ($detail) {
+                try {
+                    $j = $detail | ConvertFrom-Json
+                    if ($j.PSObject.Properties['error']) {
+                        $e = $j.error
+                        if ($e.PSObject.Properties['message']) { $detail = if ($e.message.PSObject.Properties['value']) { $e.message.value } else { "$($e.message)" } }
+                        if ($e.PSObject.Properties['code']) { $detail = "$($e.code): $detail" }
+                    }
+                    elseif ($j.PSObject.Properties['odata.error']) { $detail = "$($j.'odata.error'.code): $($j.'odata.error'.message.value)" }
+                }
+                catch { }
+                if ($detail.Length -gt 400) { $detail = $detail.Substring(0, 400) + '...' }
+            }
+        }
+        catch { }
+        $msg = $_.Exception.Message
+        if ($detail) { $msg = "$msg Server said: $detail" }
+        throw $msg
+    }
     if ($Raw) { return $response }
     return $response.Content
+}
+
+function Write-OnlineHint {
+    <# After a failed Project Online call made with the app certificate, say what to try next. #>
+    if ($isOnline -and $Thumbprint -and -not $Interactive) {
+        Write-Warning "This call was made as the APP (certificate sign-in). Project Online's project endpoints usually need a signed-in USER: re-run with -Interactive to sign in with a browser window."
+    }
 }
 
 function Get-JsonPage {
@@ -357,6 +394,7 @@ if ($Method -in 'All', 'Rest') {
     }
     catch {
         Write-Warning "REST read failed: $($_.Exception.Message)"
+        Write-OnlineHint
         $restProjects = $null
     }
 }
@@ -391,6 +429,7 @@ if ($Method -in 'All', 'OData') {
     }
     catch {
         Write-Warning "OData read failed: $($_.Exception.Message)"
+        Write-OnlineHint
         Write-Warning "The account needs the 'Access Project Server Reporting Service' permission for this path."
         $odataProjects = $null
     }

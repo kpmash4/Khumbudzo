@@ -291,7 +291,39 @@ function Invoke-PwaRequest {
         if ($SkipCertificateCheck) { $splat['SkipCertificateCheck'] = $true }
         if ($Uri -like 'http://*') { $splat['AllowUnencryptedAuthentication'] = $true }
     }
-    return (Invoke-WebRequest @splat).Content
+    try {
+        return (Invoke-WebRequest @splat).Content
+    }
+    catch {
+        # Include the server's own error text so a 400/403 explains itself.
+        $detail = ''
+        try {
+            if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $detail = $_.ErrorDetails.Message }
+            elseif ($_.Exception.Response) {
+                $stream = $_.Exception.Response.GetResponseStream()
+                if ($stream) { $detail = (New-Object System.IO.StreamReader($stream)).ReadToEnd() }
+            }
+            if ($detail) {
+                try {
+                    $j = $detail | ConvertFrom-Json
+                    if ($j.PSObject.Properties['error']) {
+                        $e = $j.error
+                        if ($e.PSObject.Properties['message']) { $detail = if ($e.message.PSObject.Properties['value']) { $e.message.value } else { "$($e.message)" } }
+                        if ($e.PSObject.Properties['code']) { $detail = "$($e.code): $detail" }
+                    }
+                }
+                catch { }
+                if ($detail.Length -gt 400) { $detail = $detail.Substring(0, 400) + '...' }
+            }
+        }
+        catch { }
+        $msg = $_.Exception.Message
+        if ($detail) { $msg = "$msg Server said: $detail" }
+        if ((Test-OnlineUrl $Uri) -and $Thumbprint -and -not $Interactive) {
+            $msg += " (This call used the app certificate. Project Online's project endpoints usually need a signed-in user: re-run with -Interactive.)"
+        }
+        throw $msg
+    }
 }
 
 function Get-Prop([object]$Object, [string]$Name) {

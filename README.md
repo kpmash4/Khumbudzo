@@ -58,10 +58,29 @@ Two sign-in styles are supported:
   with that thumbprint must be installed on the machine running the script,
   the same way it is for your existing `Connect-PnPOnline` snippet.
 - **Browser sign-in as a user.** Add `-Interactive` to either script. Use
-  this if the certificate sign-in gets a 403 from `_api/ProjectServer`:
-  some Project Online endpoints only accept a user sign-in, not an app.
-  The user needs access to the PWA site and the "Access Project Server
-  Reporting Service" permission for the OData count.
+  this when the certificate sign-in connects to the site but the project
+  calls fail with 400 or 403: Project Online's project endpoints
+  (`_api/ProjectServer`, `_api/ProjectData`) require a signed-in user, not
+  an app. The user needs access to the PWA site and the "Access Project
+  Server Reporting Service" permission for the OData count.
+
+  ```powershell
+  .\scripts\Test-ProjectServerInventory.ps1 -Interactive
+  .\scripts\Migrate-ProjectServerProjects.ps1 -Phase Export -Interactive
+  ```
+
+  For the browser sign-in to work, the Entra app used for `ClientId` needs,
+  under **Authentication**, a "Mobile and desktop applications" platform
+  with redirect URI `http://localhost` and "Allow public client flows"
+  set to Yes, and under **API permissions** the delegated SharePoint
+  permissions `AllSites.Read`, `Project.Read` and
+  `ProjectWebAppReporting.Read` (admin consent granted). If changing that
+  app is not possible, register a separate one for the sign-in and pass
+  its id with `-ClientId`:
+
+  ```powershell
+  Register-PnPEntraIDAppForInteractiveLogin -ApplicationName "ProjectMigrationUser" -Tenant yourtenant.onmicrosoft.com -Interactive
+  ```
 
 Project Professional connects to Project Online with its own account
 profile (File > Info > Manage Accounts), so the Export phase works the
