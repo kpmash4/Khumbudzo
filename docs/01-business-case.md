@@ -1,10 +1,12 @@
 # Khumbudzo Rides: business case and strategy unpacking
 
-Status: first-pass thinking, written before the founder's full brief on
-rider challenges, driver realities and the billing model. Everything here
-is a hypothesis to be confirmed or killed by that brief. Working
-assumption: South Africa, starting in one rural district (Limpopo-type
-geography), rand pricing, 2026 conditions.
+Status: second pass. Updated with the founder's first facts: drivers use
+small cars up to 7-seaters, they operate where minibus taxis do not go, there
+is no taxi association conflict so far, and riders also want goods carried
+and collected (groceries from the taxi drop-off point, building materials
+from town). Everything else remains a hypothesis to be confirmed by the full
+brief. Working assumption: South Africa, starting in one rural district,
+rand pricing, 2026 conditions.
 
 This document is written from the seat of each role a founding team would
 need. Each section ends with the questions that role needs the founder to
@@ -48,6 +50,57 @@ Think of it less as Uber and more as a mix of:
 
 The core unit is not a trip. It is **a seat on a planned departure**.
 
+### 2.1 What it is called (and why it is not "ride share")
+
+The founder asked whether this is ride share, ride request, or book a ride.
+Recommendation:
+
+- **Do not call it ride share.** The phrase means Uber and Bolt to most
+  people, implies on-demand, implies strangers pooling, and invites the
+  comparison the product loses. It also has no natural home for goods.
+- **The verb is "book".** It signals planning, a confirmed slot, and a
+  known driver. It covers people and goods equally: book a ride, book a
+  delivery, book a collection.
+- **The noun is a "booking" with a type.** Internally every request is one
+  object, a booking, with a service type. Externally the rider sees plain
+  words for each type.
+
+| Service type (what the rider sees) | What it is | Vehicle fit |
+|---|---|---|
+| Ride now | A ride within the next hour or two, like e-hailing but with the local driver pool | Sedan, hatch, 7-seater |
+| Book a ride | A seat or seats on a future date and time, for one household | Any |
+| Shared trip | A seat on a departure a driver has published, other households may join | 7-seater mainly |
+| Hire the car | Whole vehicle for a time block with a multi-stop itinerary (lobola, funerals, weddings) | 7-seater preferred |
+| Carry me home | The last-mile case: rider is at a taxi drop-off or shop with groceries and needs a lift home with the load | Any, boot space matters |
+| Collect and deliver | Driver fetches goods from a shop or depot in town and brings them to the rider | Hatch or 7-seater for small loads; bakkie for building materials |
+| Send a parcel | Rider hands a parcel to a driver already travelling that way | Any |
+
+"Request" is the right word only for the case where no driver has offered
+yet and the rider is asking the pool: "request a trip on Thursday". It is a
+state of a booking, not the name of the product.
+
+Short brand line candidates, all built on the same promise:
+"Book it. It comes." or "Your lift, booked." or "Booked, known, on time."
+
+### 2.2 The strategic gift in the founder's facts: this is a feeder, not a rival
+
+Minibus taxis stop at the main road or the village centre. People get off
+there with month-end groceries, gas bottles, school trunks, a sack of maize
+meal, and then face a long walk or an expensive favour. Khumbudzo drivers
+already fill that gap. That means:
+
+- The business is **the last mile and the first mile of the taxi network**,
+  plus the goods the taxi cannot carry. It makes the taxi more useful, so
+  the industry has a reason to tolerate and later to partner with it.
+- The **taxi drop-off point is a natural hub**. Drivers can wait there at
+  known taxi arrival times on month-end days, which is scheduled demand
+  without a single booking.
+- Expansion follows the taxi map: every place the taxi stops but does not
+  go beyond is a candidate spoke.
+- Keep it this way deliberately. Do not publish departures that duplicate a
+  taxi route. If a route is ever disputed, the answer is "we only carry
+  people from where the taxi leaves them to their doors".
+
 ---
 
 ## 3. Who the customers really are (Marketing and Customer Research)
@@ -68,8 +121,10 @@ tolerance for sharing.
 - The expectant family in the founder's example is the perfect case: the date is known, the trip cannot be late, and they will pay a premium to not compete with anyone.
 - Social grant days: predictable, monthly, huge volume, highly price sensitive.
 
-### C. Economic trips (volume engine)
+### C. Economic and last-mile trips (volume engine)
 
+- **Carry me home**: from the taxi drop-off or the local shops to the door, with groceries and bulky items. Highest frequency, short distance, bunched around month-end and grant days.
+- **Collect and deliver**: cement, roofing sheets, paint, fencing, a stove, a bed. The rider bought or will buy in town and cannot get it home. Also medicine collection from a clinic for someone who cannot travel.
 - Month-end town trips for shopping and banking.
 - Scholar and student transport at term start and end, including luggage.
 - Traders carrying goods to market, small parcels and deliveries.
@@ -92,9 +147,10 @@ no-shows, safety, discomfort, or being stranded on the return leg?
 Drivers are the scarce resource. The platform lives or dies on whether a
 good driver makes more money with less stress using it.
 
-What drivers probably look like today (to confirm):
+What drivers look like today (founder confirmed the first point):
 
-- Owner-drivers of a bakkie, a sedan, or a 7 to 15 seater, often older vehicles.
+- Owner-drivers of small cars: sedans, hatchbacks and 7-seaters, so 3 to 6 paying seats and a boot. No minibuses. Bulky building materials therefore need a bakkie class that the current pool may not have, which is a recruitment target or a partnership with one or two bakkie owners per hub.
+- They work the gaps where minibus taxis do not go, with no association conflict so far. Protect that position.
 - Many already do informal pre-arranged trips by phone and word of mouth, getting paid partly in advance and partly in cash.
 - Pain points: empty return legs, no-shows after driving to a pickup, fuel bought before being paid, fare arguments, waiting for a vehicle to fill before leaving, road damage to vehicles, licensing and police stops, and taxi association pressure.
 - Income is lumpy: strong at month-end and holidays, dead in mid-month.
@@ -136,7 +192,9 @@ do they fear more, the traffic police or the local taxi association?
 2. **Whole-vehicle charter with itinerary.** Rider enters date, time block, pickup stops in order, number of people and luggage, event type. Drivers with availability quote or accept a platform price. Deposit locks the vehicle and blocks all other bookings for that block.
 3. **Guaranteed critical ride.** For births and medical trips: the rider pays a premium, the platform assigns a primary and a standby driver, and confirms both the day before. If the primary fails, the standby goes. This is the product the expectant family actually wants.
 4. **Recurring booking.** Same trip every month on grant day or every Friday. One confirmation, many departures.
-5. **Request a departure.** No driver is going on that day yet. Rider posts the need, drivers accept, other riders can join the now-open departure. This is how new routes form.
+5. **Collect and deliver.** Rider describes the goods, the shop, and whether they have already paid. Two safe patterns: the rider pays the shop by phone or EFT and the driver collects with an order number and a photo of the receipt; or the platform holds the goods money as a deposit and releases it to the driver after a photo of the purchase. The driver should never buy on their own credit. Multiple orders for the same town are grouped into one run, which is where the margin is.
+6. **Carry me home.** Minimal booking: location of the drop-off point, number of people, "I have a load". Can be a WhatsApp message or a wave at the driver waiting at the taxi stop. Published zone fares remove haggling.
+7. **Request a departure.** No driver is going on that day yet. Rider posts the need, drivers accept, other riders can join the now-open departure. This is how new routes form.
 
 ### 5.3 Channels, in order of reach
 
@@ -182,7 +240,9 @@ must be visibly justified by a service the old way could not give.
 | 6 | Agent network | Agents earn a share of the booking fee; platform keeps the rest | Builds distribution without staff |
 | 7 | Deposit forfeits | No-show and late cancellation forfeits, shared with the driver | Funds the reliability promise |
 | 8 | Payments float and settlement | Interest on held deposits, small fee on payouts, mobile money partnerships | Grows with volume |
-| 9 | Parcels and goods | Small freight on existing departures | Uses empty boot space, no new vehicles |
+| 9 | Collect and deliver | Fee per load for fetching goods in town and delivering to the door; consolidated across several households on one run | High margin when one trip serves several orders; building materials are a recurring rural need |
+| 9b | Carry-me-home fee | Short last-mile lift with load from taxi drop-off; small flat fee plus a load supplement | Very high frequency, low effort, fills gaps between bookings |
+| 9c | Parcels | Small freight on existing departures | Uses empty boot space, no new vehicles |
 | 10 | Driver services | Fuel, tyres, insurance, vehicle finance referrals and group deals | Needs scale, but high margin and deepens driver loyalty |
 | 11 | Local advertising and data | Shops in town promoting to riders, aggregated anonymised travel demand sold to clinics and municipalities for planning | Later stage, must be handled ethically |
 
@@ -211,9 +271,32 @@ Assumptions for one lobola charter, Saturday, 3 pickups, 120 km total.
 | Platform margin | 350 | Around 19 percent |
 | Guaranteed-ride add-on (if chosen) | 250 | Mostly margin, standby driver paid a small retainer |
 
-The point of these tables is the shape, not the numbers: shared trips
-produce many small fees and build habit; charters and institutional
-contracts produce the actual profit.
+Assumptions for a consolidated collect-and-deliver run: driver fetches
+goods from two hardware stores in town for three households on one trip,
+60 km round trip, sedan or 7-seater load.
+
+| Item | Rand | Note |
+|---|---|---|
+| Delivery fee per household | 180 | Priced by distance band and load size, shown upfront |
+| Collected from three households | 540 | |
+| Paid to driver | 420 | Fixed per run, set so one order alone is still worth doing |
+| Platform margin | 120 | About 22 percent |
+| Fuel | 140 | Driver cost, out of the 420 |
+
+Assumptions for a carry-me-home lift: taxi drop-off to home, 6 km, one
+rider with month-end groceries.
+
+| Item | Rand | Note |
+|---|---|---|
+| Fare to rider | 40 | Flat zone fare, published on a board at the drop-off point |
+| Load supplement | 10 | For bulky goods |
+| Booking fee | 5 | Platform revenue, or zero if the driver is on a weekly subscription |
+| Driver keeps | 45 | Several of these an hour on a month-end afternoon |
+
+The point of these tables is the shape, not the numbers: shared trips and
+last-mile lifts produce many small fees and build habit; charters,
+institutional contracts and consolidated deliveries produce the actual
+profit.
 
 ### 6.4 Pricing rules to adopt early
 
@@ -254,6 +337,7 @@ Treat this as the section most likely to end the business if ignored.
 
 - **Operating licences.** Passenger transport for reward requires operating licences under national land transport law, and e-hailing has its own category since the 2024 amendment. Drivers with a professional driving permit and a licensed vehicle are the asset. The platform should help drivers get compliant rather than pretend not to notice.
 - **Taxi associations.** Rural routes are often claimed. Approach association leadership early, position the platform as a booking tool their members can use, and consider the association itself as a channel partner. Never recruit against them in secret.
+- **Goods transport.** Carrying goods for reward in light vehicles generally sits under lighter rules than carrying passengers, but confirm locally, and check that vehicle insurance covers goods in transit and the rider's own property. Building materials damaged in a hatchback are a real claim.
 - **Insurance.** Confirm passenger liability cover, which most private insurance excludes. A platform-level group policy may be the single most valuable driver benefit.
 - **Safety.** Driver identity verification, vehicle photos, plate numbers sent to riders, a panic contact, trip sharing with a family member by SMS. Vetting is a cost the platform must carry.
 - **Medical trips.** The platform is transport, not an ambulance. Terms must say so, and the guaranteed-ride product must have a fallback escalation to real emergency services.
@@ -305,6 +389,8 @@ Likely objections and the answers to prepare:
 5. Phone and data reality in the target area: smartphone share, network coverage, WhatsApp use.
 6. Any existing competitors or informal booking practices, including bakkie operators and church transport.
 7. Your own role and resources: team, time, capital, and relationships.
+8. For goods: what do people most often need carried or collected, how heavy, how far, and do any drivers or their relatives own a bakkie?
+9. At the taxi drop-off points: what times do taxis arrive on month-end and grant days, how many people get off with loads, and what do they pay today for a lift home?
 
 With that, the next documents are: a sharpened billing model with real
 numbers, a 12-month pilot plan for one hub, and the product specification
