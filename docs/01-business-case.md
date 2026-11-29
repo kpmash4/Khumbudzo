@@ -298,13 +298,88 @@ last-mile lifts produce many small fees and build habit; charters,
 institutional contracts and consolidated deliveries produce the actual
 profit.
 
-### 6.4 Pricing rules to adopt early
+### 6.4 Fare structure: driver-set rates, platform-computed quotes
 
-- Prices are set and shown upfront. No surge. Rural riders will not tolerate price surprises, and a surge during a funeral weekend would be a reputational disaster.
-- Seasonal pricing is fine if it is published: December, Easter and month-end rates.
-- Deposits are a fixed share of the fare, typically 30 to 50 percent, and never more than the fare.
-- Drivers see exactly what they will get before accepting.
-- Commission on shared trips stays low and flat. Margin is taken on charters and services where it is invisible to the driver's daily sense of fairness.
+Founder requirements: drivers charge waiting time when they take people to
+town; the fare should account for where the driver is when the trip starts;
+drivers want to price on the spot or set their own per-kilometre rate
+because road conditions differ.
+
+The recommendation is a hybrid. **Drivers own their rates. The platform
+owns the arithmetic and the promise that the rider knows the price before
+confirming.** Pure on-the-spot pricing at the pickup point is haggling with
+an app in the middle, and it destroys the one thing the product sells,
+which is certainty. But a single platform tariff ignores that a trip on a
+washed-out gravel road costs the driver more than the same distance on tar.
+So each driver publishes a rate card, the platform turns it into a quote,
+and for unusual jobs the driver sends a fixed quote that the rider accepts
+before anything is booked.
+
+#### The driver rate card
+
+Each driver sets the following, within floor and ceiling bands the platform
+publishes per hub so that nobody can gouge a family on a funeral weekend and
+nobody can undercut the pool into losses.
+
+| Component | Set by | How it works |
+|---|---|---|
+| Call-out fee | Driver | Fixed amount per booking, covers the hassle of any trip |
+| Per-kilometre rate | Driver | Applied to the loaded distance |
+| Road-class multiplier | Driver chooses from platform classes | Each village and road segment is tagged tar, good gravel, or rough. Rough segments multiply the per-km rate. Drivers can raise a segment's class temporarily after rain, subject to ops approval, and the change shows in every quote |
+| Collection distance | Platform rule, driver sets rate | Distance from where the driver actually is to the pickup, charged at a reduced per-km rate beyond a free radius. This is the "where the driver starts" component |
+| Waiting time | Driver | Free grace period, then a rate per block of time. Separate grace at pickup (rider not ready) and at destination (shopping in town) |
+| Load supplement | Driver | Flat add-on for bulky goods, building materials, luggage above the boot |
+| Night and Sunday supplement | Driver | Percentage or flat, published |
+| Charter day rate | Driver | For hire-the-car bookings, a rate per hour or per half-day with included kilometres |
+
+#### How a quote is built
+
+Scheduled booking: rider enters pickup, destination, date, people and
+load. The platform shows every available driver with a **total price**
+computed from that driver's card, broken into its components, with the
+driver's rating and vehicle. The rider chooses on price, reputation or
+both. Drivers therefore compete on their published rates, not on a
+negotiation at the gate.
+
+Ride now: same, but the collection distance is live, so a driver who is
+far away shows a higher total and the rider sees why.
+
+Hire the car, building-material collections, unusual multi-stop trips:
+the rider describes the job, one or more drivers reply with a fixed
+quote, the rider accepts one, and the deposit locks it. This is the
+"price on the spot" the founder wants, moved to before the trip where it
+builds trust instead of eroding it.
+
+#### Waiting time, properly
+
+Waiting is where rural fares and rider tempers collide, so it needs rules
+that both sides can see:
+
+- Pickup grace: a short free wait at pickup, then the waiting rate. Riders are told the grace period in the confirmation.
+- Destination waiting: for a town trip the rider chooses upfront between "wait for me" (waiting rate applies after a free period and the car stays) and "come back for me" (driver is released, rider gets a return booking at an agreed time, no waiting charge). The second option lets the driver do carry-me-home lifts in town during the gap and often makes the round trip cheaper for the rider.
+- Waiting is metered by the driver pressing start and stop in the app, with the rider notified at each press. Disputes are resolved from the timestamps.
+- Round-trip-with-waiting can also be sold as a **package price**: driver's card gives a fixed town-return fare that includes a stated number of waiting hours. Many riders will prefer the package to a meter.
+
+#### Where the trip starts
+
+The loaded fare is measured from pickup to drop-off. The driver's position
+when they accept is used for the collection distance component only, at
+the reduced rate, so a rider is never paying full fare for kilometres they
+were not in the car. For scheduled bookings the driver plans their day and
+the collection distance is usually small or zero. For ride-now it is real
+and visible. Drivers who position themselves at taxi drop-off points on
+busy days naturally earn more because their collection distance is zero.
+
+#### Guard rails
+
+- Final fare can differ from the quote only by metered waiting time and by a rider-requested change of route. Everything else is locked at booking.
+- Floor and ceiling bands per hub, reviewed monthly with drivers. Published to drivers, not to riders.
+- The platform booking fee is a flat amount, not a percentage of the driver's rate, so the platform has no incentive to inflate fares and drivers have no reason to suspect it.
+- Riders see each driver's rate card summary before choosing. Transparency does the regulating that a central tariff would otherwise have to do.
+- Seasonal published rates for December, Easter and month-end are allowed. Surprise surge is not.
+- Deposits are a fixed share of the quoted fare, typically 30 to 50 percent.
+- Drivers see exactly what they will earn before accepting, including the platform fee.
+- Commission on shared trips stays low and flat. Margin is taken on charters, deliveries and services.
 
 Questions for the founder: What do people pay today for the common trips?
 What do drivers believe is a fair platform cut? Is cash to the driver with
@@ -352,7 +427,8 @@ Treat this as the section most likely to end the business if ignored.
 Build for low data, offline tolerance and human fallback.
 
 - **Backend:** a single service with the seat-inventory model above, strong idempotency on bookings so double-sells cannot happen, and an audit trail for money.
-- **Driver app:** Android first, offline-capable manifest and calendar, large buttons, minimal data. SMS fallback for confirmations.
+- **Driver app:** Android first, offline-capable manifest and calendar, large buttons, minimal data. SMS fallback for confirmations. Rate card setup with a live preview ("a trip from X to Y would cost the rider this"), a waiting meter, and a quote-reply screen for custom jobs.
+- **Road-class map:** every village, road segment and pickup zone carries a road class that feeds the fare calculation. Maintained by ops with driver reports, and the single most locally valuable dataset the business will own.
 - **Rider channels:** WhatsApp Business API, USSD gateway, SMS, a lightweight web page for agents. A rider app comes later.
 - **Payments:** cash with settlement first, then mobile money and instant EFT, vouchers through retailers. Hold deposits in a ring-fenced account.
 - **Ops console:** the control room sees every departure for the week, gaps, unconfirmed drivers and critical rides needing standby. This is the real product in year one.
@@ -390,7 +466,8 @@ Likely objections and the answers to prepare:
 6. Any existing competitors or informal booking practices, including bakkie operators and church transport.
 7. Your own role and resources: team, time, capital, and relationships.
 8. For goods: what do people most often need carried or collected, how heavy, how far, and do any drivers or their relatives own a bakkie?
-9. At the taxi drop-off points: what times do taxis arrive on month-end and grant days, how many people get off with loads, and what do they pay today for a lift home?
+9. Pricing today: what do drivers charge per kilometre or per trip on tar versus gravel, what do they charge for waiting and how do they measure it, and how often do fare arguments happen?
+10. At the taxi drop-off points: what times do taxis arrive on month-end and grant days, how many people get off with loads, and what do they pay today for a lift home?
 
 With that, the next documents are: a sharpened billing model with real
 numbers, a 12-month pilot plan for one hub, and the product specification
